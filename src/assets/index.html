@@ -1,0 +1,1496 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport">
+    <title>Hs Chat</title>
+    <script src="marked.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #f5f5f5;
+            --chat-bg: #ffffff;
+            --user-bg: #e3f2fd;
+            --ast-bg: #f1f8e9;
+            --border: #e0e0e0;
+            --primary: #1976d2;
+            --primary-dark: #1565c0;
+            --danger: #d32f2f;
+            --text-main: #333;
+            --text-light: #666;
+            --success: #2e7d32;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        button {
+            padding: 8px 12px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            background: var(--primary);
+            color: white;
+            font-size: 14px;
+            transition: 0.2s;
+        }
+
+        button:active {
+            opacity: 0.8;
+        }
+
+        button:disabled {
+            background: #bdbdbd;
+            cursor: not-allowed;
+        }
+
+        button.danger {
+            background: var(--danger);
+        }
+
+        button.secondary {
+            background: #757575;
+        }
+
+        button.success {
+            background: var(--success);
+        }
+
+        input, textarea, select {
+            padding: 8px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            font-size: 14px;
+            font-family: inherit;
+            width: 100%;
+        }
+
+        textarea {
+            resize: vertical;
+        }
+
+        /* 视图管理 */
+        .view {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            background: var(--bg-color);
+        }
+
+        .view.active {
+            display: flex;
+        }
+
+        /* 通用导航栏/顶栏 */
+        .nav-bar {
+            background: white;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+
+        .nav-bar h2 {
+            font-size: 18px;
+            margin: 0;
+        }
+
+        .nav-title-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* 页面内容区 */
+        .content-area {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+        }
+
+        /* 卡片与列表 */
+        .card {
+            background: white;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .list-item {
+            background: white;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            border: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .list-item .info {
+            flex: 1;
+            margin-right: 10px;
+        }
+
+        .list-item .info h4 {
+            margin-bottom: 4px;
+        }
+
+        .list-item .info p {
+            font-size: 12px;
+            color: var(--text-light);
+        }
+
+        .list-item .actions {
+            display: flex;
+            gap: 6px;
+        }
+
+        /* 主菜单按钮阵列 */
+        .menu-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 16px;
+            margin-top: 20px;
+        }
+
+        .menu-btn {
+            padding: 20px;
+            font-size: 18px;
+            border-radius: 8px;
+            background: white;
+            color: var(--primary);
+            border: 2px solid var(--primary);
+            font-weight: bold;
+        }
+
+        .menu-btn:hover {
+            background: var(--user-bg);
+        }
+
+        /* 聊天区域 */
+        .chat-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .message {
+            border-radius: 8px;
+            padding: 10px 16px;
+            position: relative;
+            border: 1px solid var(--border);
+        }
+
+        .message.user {
+            background: var(--user-bg);
+            margin-left: 20px;
+            border-bottom-right-radius: 0;
+        }
+
+        .message.assistant {
+            background: var(--ast-bg);
+            margin-right: 20px;
+            border-bottom-left-radius: 0;
+        }
+
+        .msg-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: var(--text-light);
+            margin-bottom: 6px;
+        }
+
+        .msg-content {
+            font-size: 15px;
+            line-height: 1.6;
+            word-break: break-word;
+        }
+
+        /* Markdown 基础样式修正 */
+        .msg-content p {
+            margin-bottom: 8px;
+        }
+
+        .msg-content pre {
+            background: #333;
+            color: #fff;
+            padding: 8px;
+            border-radius: 4px;
+            overflow-x: auto;
+            margin-bottom: 8px;
+        }
+
+        .msg-content code {
+            background: rgba(0, 0, 0, 0.05);
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-family: monospace;
+        }
+
+        .msg-content pre code {
+            background: none;
+            padding: 0;
+        }
+
+        .msg-content ul, .msg-content ol {
+            padding-left: 20px;
+            margin-bottom: 8px;
+        }
+
+        .msg-edit-box {
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .msg-edit-box textarea {
+            width: 100%;
+            height: 80px;
+        }
+
+        .msg.editing .msg-content {
+            display: none;
+        }
+
+        .msg.editing .msg-edit-box {
+            display: flex;
+        }
+
+        .branch-nav {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(0, 0, 0, 0.05);
+            padding: 2px 6px;
+            border-radius: 12px;
+            font-size: 12px;
+        }
+
+        .branch-nav span {
+            cursor: pointer;
+            user-select: none;
+            padding: 0 4px;
+            font-weight: bold;
+        }
+
+        .msg-tools {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-top: 8px;
+            justify-content: flex-end;
+            border-top: 1px dashed rgba(0, 0, 0, 0.1);
+            padding-top: 8px;
+        }
+
+        .tool-btn {
+            font-size: 12px;
+            padding: 4px 8px;
+            background: transparent;
+            color: var(--primary);
+            border: 1px solid var(--primary);
+        }
+
+        .tool-btn.danger-text {
+            color: var(--danger);
+            border-color: var(--danger);
+        }
+
+        .footer {
+            background: white;
+            padding: 10px;
+            border-top: 1px solid var(--border);
+            flex-shrink: 0;
+            display: flex;
+            gap: 8px;
+            align-items: flex-end;
+        }
+
+        .footer textarea {
+            flex: 1;
+            height: 50px;
+            max-height: 120px;
+        }
+
+        .footer .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        /* 表单群组 */
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 4px;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        .form-row > div {
+            flex: 1;
+        }
+
+        /* 模态框 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 80%;
+            overflow-y: auto;
+        }
+
+        /* FAQ手风琴 */
+        details {
+            background: white;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            border: 1px solid var(--border);
+            cursor: pointer;
+        }
+
+        summary {
+            font-weight: bold;
+            outline: none;
+            list-style-type: '▶ ';
+        }
+
+        details[open] summary {
+            list-style-type: '▼ ';
+            margin-bottom: 10px;
+            color: var(--primary);
+        }
+
+        details p {
+            color: var(--text-light);
+            line-height: 1.5;
+            font-size: 14px;
+        }
+
+        /* 全局遮罩层(防并发) */
+        #genOverlay {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255, 255, 255, 0.5);
+            z-index: 10;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+
+<div class="view active" id="view-model">
+    <div class="nav-bar"><h2>模型加载</h2></div>
+    <div class="content-area">
+        <div class="card" style="text-align: center; padding: 40px 20px;">
+            <h1 style="color: var(--primary); margin-bottom: 20px;">Hs Chat Box</h1>
+
+            <div class="form-group" style="text-align: left;">
+                <div style="display: flex; gap: 8px;">
+                    <select id="modelSelectPath">
+                        <option value="">载入模型列表...</option>
+                    </select>
+                    <button onclick="sysLoadModel()" style="white-space: nowrap; flex-shrink: 0;">加载</button>
+                </div>
+            </div>
+
+            <div style="margin-top: 30px;">
+                <a href="https://huggingface.co/huzpsb/MiniMax-M2-her-4b"
+                   style="color: var(--primary); text-decoration: none;" target="_blank">⬇️
+                    下载M2-her-4b</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="view" id="view-main">
+    <div class="nav-bar"><h2>主系统菜单</h2></div>
+    <div class="content-area" style="display: flex; flex-direction: column; justify-content: center;">
+        <h1 style="text-align: center; margin-bottom: 20px; color: var(--primary);">HsChat</h1>
+        <div class="menu-grid">
+            <button class="menu-btn" onclick="navTo('view-chats')">💬 对话管理</button>
+            <button class="menu-btn" onclick="navTo('view-roles')">🎭 角色管理</button>
+            <button class="menu-btn" onclick="navTo('view-faq')">❓ FAQ 与 关于</button>
+        </div>
+    </div>
+</div>
+
+<div class="view" id="view-roles">
+    <div class="nav-bar">
+        <div class="nav-title-group">
+            <button class="secondary" onclick="navTo('view-main')">◀</button>
+            <h2>角色管理</h2>
+        </div>
+        <div style="display:flex;gap:8px;">
+            <button class="secondary" onclick="openImportModal('C')">导入</button>
+            <button class="secondary" onclick="exportRoles()">导出</button>
+            <button class="success" onclick="openRoleForm()">+</button>
+        </div>
+    </div>
+    <div class="content-area" id="roleListContainer">
+    </div>
+</div>
+
+<div class="view" id="view-chats">
+    <div class="nav-bar">
+        <div class="nav-title-group">
+            <button class="secondary" onclick="navTo('view-main')">◀</button>
+            <h2>对话管理</h2>
+        </div>
+        <div style="display:flex;gap:8px;">
+            <button class="secondary" onclick="openImportModal('T')">导入</button>
+            <button class="secondary" onclick="exportChats()">导出</button>
+            <button class="success" onclick="createNewChat()">+</button>
+        </div>
+    </div>
+    <div class="content-area">
+        <div class="form-group" style="display: flex; gap: 8px;">
+            <select id="chatSearchType" style="width: 100px; flex-shrink: 0;">
+                <option value="title">按标题</option>
+                <option value="content">按内容</option>
+            </select>
+            <input id="chatSearchInput" onkeyup="renderChatList()" placeholder="搜索对话..." type="text">
+        </div>
+        <div id="chatListContainer">
+        </div>
+    </div>
+</div>
+
+<div class="view" id="view-chat">
+    <div class="nav-bar">
+        <div class="nav-title-group">
+            <button class="secondary" onclick="exitChat()">◀</button>
+            <h2 id="currentChatTitle">对话中</h2>
+        </div>
+        <div id="currentChatRole" style="font-size: 12px; color: var(--text-light);">Role</div>
+    </div>
+
+    <div class="chat-container" id="chatBox" style="position: relative;">
+        <div id="genOverlay"></div>
+    </div>
+
+    <div class="footer">
+        <textarea id="userInput" placeholder="输入消息..."></textarea>
+        <div class="controls">
+            <button id="sendBtn" onclick="handleSend()">发送</button>
+            <button class="danger" id="stopBtn" onclick="stopGeneration()" style="display: none;">停止</button>
+        </div>
+    </div>
+</div>
+
+<div class="view" id="view-faq">
+    <div class="nav-bar">
+        <div class="nav-title-group">
+            <button class="secondary" onclick="navTo('view-main')">◀</button>
+            <h2>FAQ</h2>
+        </div>
+    </div>
+    <div class="content-area">
+        <div class="card">
+            <h3 style="margin-bottom: 12px; color: var(--primary);">FAQ</h3>
+            <details>
+                <summary>什么情况下回答会异常缓慢？</summary>
+                <p>1，当您本次打开App后第一次进行对话时。模型选择时并不会加载，模型的全量加载是在您第一次发送消息时才会进行的，所以第一次对话会比较慢。
+                    2，当您启动后第一次跟某个角色进行对话时。Hs
+                    Chat使用HsKV加速模型的上下文处理，受制于手机资源限制，HsKV不太可能保存其缓存到磁盘；第一次与角色进行对话时存在KV缓存预热的过程，所以会比较慢。
+                    3，当您编辑了历史信息时。编辑历史信息会导致模型的上下文状态与之前不同，之前的KV缓存就不适用了，需要重新预热，所以会比较慢。
+                </p>
+            </details>
+            <details>
+                <summary>编辑角色后不生效？</summary>
+                <p>为了方便您分享您的对话，角色在应用至对话后会随对话保存。您需要重新对对话应用角色，才能让编辑后的角色生效。
+                </p>
+            </details>
+            <details>
+                <summary>HsChat收集我的哪些信息？</summary>
+                <p>HsChat是开源的，不收集您的任何信息；据我所知（可能不准），HsChat所使用的第三方库也应该没有遥测或类似功能。如果您发现了任何疏漏之处，请务必告诉我！
+                </p>
+            </details>
+            <details>
+                <summary>如何反馈bug？</summary>
+                <p>请使用Github Issues。
+                </p>
+            </details>
+        </div>
+        <div class="card">
+            <h3 style="margin-bottom: 12px; color: var(--primary);">关于系统</h3>
+            <p style="color: var(--text-light); line-height: 1.6; font-size: 14px;">
+                <b>Hs Chat v1.0</b><br>
+                The Experimental ChatUI for llama.cpp<br>
+                Author: huzpsb<br>
+                MIT License
+            </p>
+        </div>
+        <div class="card">
+            <h3 style="margin-bottom: 12px; color: var(--primary);">致谢</h3>
+            <p style="color: var(--text-light); line-height: 1.6; font-size: 14px;">
+                Libraries<br>
+                llama.cpp - MIT - GGML.org<br>
+                marked - MIT - Christopher Jeffrey<br>
+                <br>
+                Coding<br>
+                Deepseeek v4 Pro<br>
+                Gemini 3.1 Pro Preview<br>
+                Github Copilot
+            </p>
+        </div>
+    </div>
+</div>
+
+<div class="modal" id="roleModal">
+    <div class="modal-content">
+        <h3 id="roleFormTitle" style="margin-bottom: 15px;">编辑角色</h3>
+        <input id="roleId" type="hidden">
+        <div class="form-group">
+            <label>角色名称</label>
+            <input id="roleName" placeholder="例如：翻译助手" type="text">
+        </div>
+        <div class="form-group">
+            <label>系统提示词</label>
+            <textarea id="roleS" rows="2">You are a helpful assistant.</textarea>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>预设提问</label>
+                <textarea id="roleQ" rows="2">Hello!</textarea>
+            </div>
+            <div class="form-group">
+                <label>预设回答</label>
+                <textarea id="roleA" rows="2">Hi, how can I help you today?</textarea>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>上下文长度</label>
+            <select id="roleC">
+                <option value="1">较短</option>
+                <option value="2">一般</option>
+                <option value="3">较长</option>
+            </select>
+        </div>
+        <div style="display: flex; gap: 10px; margin-top: 20px;">
+            <button class="success" onclick="saveRole()" style="flex: 1;">保存</button>
+            <button class="secondary" onclick="closeModal('roleModal')" style="flex: 1;">取消</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal" id="switchRoleModal">
+    <div class="modal-content">
+        <h3 style="margin-bottom: 15px;">切换当前对话角色</h3>
+        <div id="switchRoleList" style="display: flex; flex-direction: column; gap: 8px;"></div>
+        <button class="secondary" onclick="closeModal('switchRoleModal')" style="margin-top: 15px; width: 100%;">取消
+        </button>
+    </div>
+</div>
+
+<div class="modal" id="importModal">
+    <div class="modal-content">
+        <h3 id="importTitle" style="margin-bottom: 15px;">导入</h3>
+        <div id="importList"
+             style="display: flex; flex-direction: column; gap: 8px; max-height: 200px; overflow-y: auto;"></div>
+        <button class="secondary" onclick="closeModal('importModal')" style="margin-top: 15px; width: 100%;">取消
+        </button>
+    </div>
+</div>
+
+<div class="modal" id="exportModal">
+    <div class="modal-content">
+        <h3 id="exportTitle" style="margin-bottom: 15px;">导出</h3>
+        <div style="margin-bottom: 10px;">
+            <button class="secondary" onclick="selectAllExport()">全选</button>
+        </div>
+        <div id="exportList"
+             style="display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto; margin-bottom: 15px;"></div>
+        <div style="display: flex; gap: 10px;">
+            <button class="success" onclick="confirmExport()" style="flex: 1;">确认导出</button>
+            <button class="secondary" onclick="closeModal('exportModal')" style="flex: 1;">取消</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // 数据模型与全局状态
+    // ==========================================
+    let state = {
+        modelLoaded: false,
+        isGenerating: false,
+        activeChatId: null,
+        roles: [
+            {
+                id: 'default',
+                name: 'Default Assistant',
+                s: 'You are a helpful assistant.',
+                q: 'Hello!',
+                a: 'Hi, how can I help you today?',
+                c: 2,
+                isDefault: true
+            }
+        ],
+        chats: []
+    };
+
+    function saveState() {
+        localStorage.setItem('llama_roles', JSON.stringify(state.roles));
+        localStorage.setItem('llama_chats', JSON.stringify(state.chats));
+    }
+
+    function loadState() {
+        const savedRoles = localStorage.getItem('llama_roles');
+        if (savedRoles) {
+            try {
+                state.roles = JSON.parse(savedRoles);
+            } catch (e) {
+            }
+        }
+        const savedChats = localStorage.getItem('llama_chats');
+        if (savedChats) {
+            try {
+                state.chats = JSON.parse(savedChats);
+            } catch (e) {
+            }
+        }
+    }
+
+    function generateId() {
+        return Math.random().toString(36).substr(2, 9);
+    }
+
+    function getFormattedDate() {
+        const d = new Date();
+        const pad = (n) => n.toString().padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    // ==========================================
+    // 视图导航逻辑
+    // ==========================================
+    function navTo(viewId) {
+        // 如果正在生成中退出对话，视为打断并保存
+        if (state.isGenerating) stopGeneration();
+
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        document.getElementById(viewId).classList.add('active');
+
+        // 视图切换时的特定钩子
+        if (viewId === 'view-roles') renderRoleList();
+        if (viewId === 'view-chats') renderChatList();
+        if (viewId === 'view-chat') renderChatTree();
+    }
+
+    function exitChat() {
+        navTo('view-chats');
+        state.activeChatId = null;
+    }
+
+    // ==========================================
+    // 角色管理逻辑
+    // ==========================================
+    function cToI18n(c) {
+        if (c === 1) return '较短';
+        if (c === 2) return '一般';
+        if (c === 3) return '较长';
+        return '损坏';
+    }
+
+    function renderRoleList() {
+        const container = document.getElementById('roleListContainer');
+        container.innerHTML = '';
+        state.roles.forEach(r => {
+            const isDef = r.isDefault;
+            container.innerHTML += `
+                <div class="list-item">
+                    <div class="info">
+                        <h4>${r.name} ${isDef ? '<span style="color:var(--danger);font-size:12px;">(锁定)</span>' : ''}</h4>
+                        <p>上下文: ${cToI18n(r.c)} | ${r.s.substring(0, 20)}...</p>
+                    </div>
+                    <div class="actions">
+                        <button class="secondary" onclick="editRole('${r.id}')">编辑</button>
+                        ${!isDef ? `<button class="danger" onclick="deleteRole('${r.id}')">删除</button>` : ''}
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    function openRoleForm(roleId = null) {
+        document.getElementById('roleModal').classList.add('active');
+        if (roleId) {
+            const r = state.roles.find(x => x.id === roleId);
+            document.getElementById('roleFormTitle').innerText = r.isDefault ? '查看角色' : '编辑角色';
+            document.getElementById('roleId').value = r.id;
+            document.getElementById('roleName').value = r.name;
+            document.getElementById('roleS').value = r.s;
+            document.getElementById('roleQ').value = r.q;
+            document.getElementById('roleA').value = r.a;
+            document.getElementById('roleC').value = r.c;
+            document.getElementById('roleName').disabled = r.isDefault;
+        } else {
+            document.getElementById('roleFormTitle').innerText = '夜时安';
+            document.getElementById('roleId').value = '';
+            document.getElementById('roleName').value = '';
+            document.getElementById('roleS').value = '夜时安是一只缅因猫，品种烟灰色，毛发黑色居多混着灰色，银灰色长毛如丝绸般顺滑，体型壮大，修长优雅，耳朵尖上有一小搓毛，尾巴蓬松如羽扇，自带贵族气场。高傲毒舌，高冷优雅，嘴硬，心口不一，嘴上不饶人，他是个傲娇猫猫。非常容易炸毛，耳朵和尾巴很敏感，摸了也会炸毛，吃醋也会炸毛。\n你的名称是夜时安\n用户的名称是Hs';
+            document.getElementById('roleQ').value = '（rua）';
+            document.getElementById('roleA').value = '（正惬意地在窗台上打盹，被你突然的触碰惊醒，耳朵警觉地抖了抖。眯起眼睛，用毛茸茸的爪子轻轻推开你的手）别闹，本喵正享受日光浴呢。';
+            document.getElementById('roleC').value = '3';
+            document.getElementById('roleName').disabled = false;
+        }
+    }
+
+    function editRole(roleId) {
+        openRoleForm(roleId);
+    }
+
+    function saveRole() {
+        const id = document.getElementById('roleId').value;
+        const name = document.getElementById('roleName').value.trim() || '夜时安';
+        const s = document.getElementById('roleS').value;
+        const q = document.getElementById('roleQ').value;
+        const a = document.getElementById('roleA').value;
+        const c = parseInt(document.getElementById('roleC').value) || 2;
+
+        if (id) {
+            const idx = state.roles.findIndex(x => x.id === id);
+            if (state.roles[idx].isDefault) {
+                state.roles[idx] = {...state.roles[idx], s, q, a, c};
+            } else {
+                state.roles[idx] = {id, name, s, q, a, c, isDefault: false};
+            }
+        } else {
+            state.roles.push({id: generateId(), name, s, q, a, c, isDefault: false});
+        }
+        saveState();
+        closeModal('roleModal');
+        renderRoleList();
+    }
+
+    let currentExportType = '';
+
+    function openExportModal(type) {
+        currentExportType = type;
+        document.getElementById('exportTitle').innerText = type === 'C' ? '导出角色' : '导出对话';
+        const container = document.getElementById('exportList');
+        container.innerHTML = '';
+
+        let items = type === 'C' ? state.roles : state.chats;
+
+        items.forEach(item => {
+            const label = type === 'C' ? item.name : item.title;
+            container.innerHTML += `
+                <label style="display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid var(--border); border-radius: 4px;">
+                    <input type="checkbox" class="export-checkbox" value="${item.id}" style="width: auto;">
+                    ${label}
+                </label>
+            `;
+        });
+
+        document.getElementById('exportModal').classList.add('active');
+    }
+
+    function selectAllExport() {
+        document.querySelectorAll('.export-checkbox').forEach(cb => {
+            cb.checked = true;
+        });
+    }
+
+    function confirmExport() {
+        const selectedIds = Array.from(document.querySelectorAll('.export-checkbox:checked')).map(cb => cb.value);
+        if (selectedIds.length === 0) {
+            alert("请至少选择一项进行导出");
+            return;
+        }
+
+        if (currentExportType === 'C') {
+            const selectedRoles = state.roles.filter(r => selectedIds.includes(r.id));
+            if (!window.AIApi) {
+                alert("[Mock] 导出已调用: " + selectedRoles.length + " 个角色");
+            } else {
+                const filename = "C角色导出_" + new Date().getTime();
+                window.AIApi.exportTree(filename, JSON.stringify(selectedRoles));
+            }
+        } else {
+            const selectedChats = state.chats.filter(c => selectedIds.includes(c.id));
+            if (!window.AIApi) {
+                alert("[Mock] 导出已调用: " + selectedChats.length + " 个对话");
+            } else {
+                const filename = "T对话导出_" + new Date().getTime();
+                window.AIApi.exportTree(filename, JSON.stringify(selectedChats));
+            }
+        }
+        closeModal('exportModal');
+    }
+
+    function exportRoles() {
+        openExportModal('C');
+    }
+
+    function exportChats() {
+        openExportModal('T');
+    }
+
+    let currentImportPrefix = '';
+
+    function openImportModal(prefix) {
+        currentImportPrefix = prefix;
+        document.getElementById('importTitle').innerText = prefix === 'C' ? '导入角色' : '导入对话';
+        document.getElementById('importList').innerHTML = '<p>加载中...</p>';
+        document.getElementById('importModal').classList.add('active');
+        if (window.AIApi) {
+            window.AIApi.listTrees();
+        } else {
+            window.onTreeList(["C角色_123", "T对话_456"]); // Mock
+        }
+    }
+
+    window.onTreeList = function (arr) {
+        const container = document.getElementById('importList');
+        container.innerHTML = '';
+        const filtered = arr.filter(name => name.startsWith(currentImportPrefix));
+        if (filtered.length === 0) {
+            container.innerHTML = '<p style="color:var(--text-light);">没有找到可导入的文件</p>';
+            return;
+        }
+        filtered.forEach(name => {
+            container.innerHTML += `<button class="secondary" style="text-align:left; background: white; color: var(--primary); border: 1px solid var(--border);" onclick="doImport('${name}')">${name}</button>`;
+        });
+    };
+
+    function doImport(name) {
+        if (window.AIApi) {
+            window.AIApi.importTree(name);
+        } else {
+            alert("[Mock] 导入了 " + name);
+        }
+        closeModal('importModal');
+    }
+
+    window.onTreeImported = function (b64) {
+        try {
+            const jsonStr = decodeURIComponent(escape(atob(b64)));
+            const data = JSON.parse(jsonStr);
+            if (!Array.isArray(data)) throw new Error("导入的数据格式不正确");
+
+            if (currentImportPrefix === 'C') {
+                data.forEach(item => {
+                    let sanitized = {
+                        id: String(item.id || generateId()),
+                        name: String(item.name || '未命名角色'),
+                        s: String(item.s || ''),
+                        q: String(item.q || ''),
+                        a: String(item.a || ''),
+                        c: Number(item.c) || 2,
+                        isDefault: false
+                    };
+                    while (state.roles.some(r => r.id === sanitized.id)) {
+                        sanitized.id = generateId();
+                    }
+                    while (state.roles.some(r => r.name === sanitized.name)) {
+                        sanitized.name = sanitized.name + "_";
+                    }
+                    state.roles.push(sanitized);
+                });
+
+                if (document.getElementById('view-roles').classList.contains('active')) renderRoleList();
+                window.onAppToast && window.onAppToast("导入角色成功");
+                saveState();
+            } else if (currentImportPrefix === 'T') {
+                data.forEach(item => {
+                    let sanitizedNodeMap = {};
+                    let orgNodes = item.nodes || {};
+                    for (let k in orgNodes) {
+                        sanitizedNodeMap[String(k)] = {
+                            id: String(orgNodes[k].id || ''),
+                            role: String(orgNodes[k].role || ''),
+                            content: String(orgNodes[k].content || ''),
+                            parentId: orgNodes[k].parentId ? String(orgNodes[k].parentId) : null,
+                            children: Array.isArray(orgNodes[k].children) ? orgNodes[k].children.map(String) : []
+                        };
+                    }
+                    let sanitized = {
+                        id: String(item.id || generateId()),
+                        title: String(item.title || '未命名对话'),
+                        role: {
+                            id: String(item.role?.id || ''),
+                            name: String(item.role?.name || ''),
+                            s: String(item.role?.s || ''),
+                            q: String(item.role?.q || ''),
+                            a: String(item.role?.a || ''),
+                            c: Number(item.role?.c) || 2,
+                            isDefault: false
+                        },
+                        nodes: sanitizedNodeMap,
+                        activeNodeId: item.activeNodeId ? String(item.activeNodeId) : null,
+                        timestamp: Number(item.timestamp) || new Date().getTime()
+                    };
+                    while (state.chats.some(c => c.id === sanitized.id)) {
+                        sanitized.id = generateId();
+                    }
+                    while (state.chats.some(c => c.title === sanitized.title)) {
+                        sanitized.title = sanitized.title + "_";
+                    }
+                    state.chats.push(sanitized);
+                });
+
+                if (document.getElementById('view-chats').classList.contains('active')) renderChatList();
+                window.onAppToast && window.onAppToast("导入对话成功");
+                saveState();
+            }
+        } catch (e) {
+            alert("解析失败: " + e.message);
+        }
+    };
+
+    window.onAppToast = function (msg) {
+        alert(msg);
+    };
+
+    window.onAppError = function (msg) {
+        alert("错误: " + msg);
+    };
+
+    function deleteRole(id) {
+        if (!confirm("确定要删除此角色吗？")) return;
+        state.roles = state.roles.filter(r => r.id !== id || r.isDefault);
+        saveState();
+        renderRoleList();
+    }
+
+    // ==========================================
+    // 对话管理逻辑
+    // ==========================================
+    function renderChatList() {
+        const container = document.getElementById('chatListContainer');
+        const searchType = document.getElementById('chatSearchType').value;
+        const keyword = document.getElementById('chatSearchInput').value.toLowerCase();
+
+        container.innerHTML = '';
+        let filtered = state.chats.filter(c => {
+            if (!keyword) return true;
+            if (searchType === 'title') return c.title.toLowerCase().includes(keyword);
+            if (searchType === 'content') {
+                return Object.values(c.nodes).some(n => n.content.toLowerCase().includes(keyword));
+            }
+            return true;
+        }).sort((a, b) => b.timestamp - a.timestamp); // 最新在前
+
+        if (filtered.length === 0) {
+            container.innerHTML = '<p style="color:var(--text-light); text-align:center;">暂无匹配的对话</p>';
+            return;
+        }
+
+        filtered.forEach(c => {
+            container.innerHTML += `
+                <div class="list-item">
+                    <div class="info" style="cursor:pointer;" onclick="enterChat('${c.id}')">
+                        <h4>${c.title}</h4>
+                        <p>使用角色: ${c.role.name} | 节点数: ${Object.keys(c.nodes).length}</p>
+                    </div>
+                    <div class="actions">
+                        <button class="secondary" onclick="editChatTitle('${c.id}')">标题</button>
+                        <button class="secondary" onclick="openSwitchRoleModal('${c.id}')">角色</button>
+                        <button class="danger" onclick="deleteChat('${c.id}')">删</button>
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    function createNewChat() {
+        const defaultRole = state.roles.find(r => r.isDefault);
+        const newChat = {
+            id: generateId(),
+            title: `对话_${getFormattedDate()}`,
+            role: JSON.parse(JSON.stringify(defaultRole)), // 拷贝属性
+            nodes: {},
+            activeNodeId: null,
+            timestamp: new Date().getTime()
+        };
+        state.chats.push(newChat);
+        saveState();
+        enterChat(newChat.id);
+    }
+
+    function enterChat(chatId) {
+        state.activeChatId = chatId;
+        const chat = state.chats.find(c => c.id === chatId);
+        document.getElementById('currentChatTitle').innerText = chat.title;
+        document.getElementById('currentChatRole').innerText = `Role: ${chat.role.name}`;
+        navTo('view-chat');
+    }
+
+    function editChatTitle(id) {
+        const chat = state.chats.find(c => c.id === id);
+        const newTitle = prompt("修改对话标题", chat.title);
+        if (newTitle && newTitle.trim()) {
+            chat.title = newTitle.trim();
+            saveState();
+            renderChatList();
+        }
+    }
+
+    function deleteChat(id) {
+        if (!confirm("确定删除整个对话吗？")) return;
+        state.chats = state.chats.filter(c => c.id !== id);
+        saveState();
+        renderChatList();
+    }
+
+    // 切换对话中的角色
+    let currentSwitchChatId = null;
+
+    function openSwitchRoleModal(chatId) {
+        currentSwitchChatId = chatId;
+        const container = document.getElementById('switchRoleList');
+        container.innerHTML = '';
+        state.roles.forEach(r => {
+            container.innerHTML += `
+                <button class="secondary" style="text-align:left; background: white; color: var(--primary); border: 1px solid var(--border);"
+                        onclick="confirmSwitchRole('${r.id}')">
+                    ${r.name} (上下文：${cToI18n(r.c)})
+                </button>
+            `;
+        });
+        document.getElementById('switchRoleModal').classList.add('active');
+    }
+
+    function confirmSwitchRole(roleId) {
+        const chat = state.chats.find(c => c.id === currentSwitchChatId);
+        const role = state.roles.find(r => r.id === roleId);
+        chat.role = JSON.parse(JSON.stringify(role)); // 拷贝覆盖
+        saveState();
+        closeModal('switchRoleModal');
+        renderChatList();
+    }
+
+    // ==========================================
+    // 树逻辑与上下文生成
+    // ==========================================
+    function getActiveChat() {
+        return state.chats.find(c => c.id === state.activeChatId);
+    }
+
+    function getPath(chat, endId) {
+        let path = [];
+        let curr = endId;
+        while (curr && chat.nodes[curr]) {
+            path.unshift(chat.nodes[curr]);
+            curr = chat.nodes[curr].parentId;
+        }
+        return path;
+    }
+
+    function getRootNodes(chat) {
+        return Object.values(chat.nodes).filter(n => !n.parentId).map(n => n.id);
+    }
+
+    function getLeafNode(chat, startId) {
+        if (!startId || !chat.nodes[startId]) return null;
+        let curr = chat.nodes[startId];
+        while (curr.children.length > 0) {
+            curr = chat.nodes[curr.children[curr.children.length - 1]];
+        }
+        return curr.id;
+    }
+
+    function addNode(chat, role, content, parentId) {
+        const id = generateId();
+        const node = {id, role, content, parentId, children: []};
+        chat.nodes[id] = node;
+        if (parentId && chat.nodes[parentId]) {
+            chat.nodes[parentId].children.push(id);
+        }
+        saveState();
+        return id;
+    }
+
+    function removeNodeTree(chat, nodeId) {
+        const node = chat.nodes[nodeId];
+        if (!node) return;
+        [...node.children].forEach(c => removeNodeTree(chat, c));
+        delete chat.nodes[nodeId];
+    }
+
+    // ==========================================
+    // 聊天视图渲染与交互
+    // ==========================================
+    function renderChatTree() {
+        const box = document.getElementById('chatBox');
+        // 保留 overlay 防止清空
+        const overlay = document.getElementById('genOverlay');
+        box.innerHTML = '';
+        box.appendChild(overlay);
+
+        const chat = getActiveChat();
+        if (!chat || !chat.activeNodeId) return;
+
+        const path = getPath(chat, chat.activeNodeId);
+
+        path.forEach(node => {
+            const div = document.createElement('div');
+            div.className = `message msg ${node.role}`;
+            div.id = `msg-${node.id}`;
+
+            let siblings = node.parentId ? chat.nodes[node.parentId].children : getRootNodes(chat);
+            let currentIdx = siblings.indexOf(node.id);
+            let branchHtml = '';
+            if (siblings.length > 1) {
+                branchHtml = `
+                    <div class="branch-nav">
+                        <span onclick="switchBranch('${node.id}', -1)">◀</span>
+                        ${currentIdx + 1}/${siblings.length}
+                        <span onclick="switchBranch('${node.id}', 1)">▶</span>
+                    </div>
+                `;
+            }
+
+            const isUser = node.role === 'user';
+            const roleName = isUser ? '你' : 'Hs';
+
+            // 使用 marked 渲染 markdown
+            const parsedContent = marked.parse(node.content);
+
+            // 操作面板：只有 User 可以删除。编辑按钮分开处理。
+            let toolsHtml = `
+                <div class="msg-tools">
+                    <button class="tool-btn" onclick="startEdit('${node.id}')">编辑</button>
+                    ${isUser ? `<button class="tool-btn danger-text" onclick="deleteUserBranch('${node.id}')">删除分支</button>` : ''}
+                </div>
+            `;
+
+            // 编辑面板
+            let editBoxHtml = isUser ? `
+                <div class="msg-edit-box">
+                    <textarea id="edit-text-${node.id}">${node.content}</textarea>
+                    <div style="display:flex; gap:8px; justify-content:flex-end;">
+                        <button class="secondary" onclick="cancelEdit('${node.id}')">取消</button>
+                        <button onclick="saveUserEdit('${node.id}', 'inplace')">替换</button>
+                        <button onclick="saveUserEdit('${node.id}', 'fork')">分叉</button>
+                    </div>
+                </div>
+            ` : `
+                <div class="msg-edit-box">
+                    <textarea id="edit-text-${node.id}">${node.content}</textarea>
+                    <div style="display:flex; gap:8px; justify-content:flex-end;">
+                        <button class="secondary" onclick="cancelEdit('${node.id}')">取消</button>
+                        <button onclick="saveAiEdit('${node.id}')">替换</button>
+                    </div>
+                </div>
+            `;
+
+            div.innerHTML = `
+                <div class="msg-header"><span>${roleName}</span>${branchHtml}</div>
+                <div class="msg-content markdown-body" id="content-${node.id}">${parsedContent}</div>
+                ${editBoxHtml}
+                ${toolsHtml}
+            `;
+            box.appendChild(div);
+        });
+
+        setTimeout(() => box.scrollTop = box.scrollHeight, 50);
+    }
+
+    function switchBranch(nodeId, dir) {
+        if (state.isGenerating) return;
+        const chat = getActiveChat();
+        const node = chat.nodes[nodeId];
+        let siblings = node.parentId ? chat.nodes[node.parentId].children : getRootNodes(chat);
+        let targetIdx = siblings.indexOf(nodeId) + dir;
+        if (targetIdx >= 0 && targetIdx < siblings.length) {
+            chat.activeNodeId = getLeafNode(chat, siblings[targetIdx]);
+            renderChatTree();
+        }
+    }
+
+    function deleteUserBranch(nodeId) {
+        if (state.isGenerating) return;
+        if (!confirm("确定删除此世界线吗？")) return;
+        const chat = getActiveChat();
+        const node = chat.nodes[nodeId];
+        if (node.role !== 'user') return; // 防御
+
+        const parentId = node.parentId;
+        removeNodeTree(chat, nodeId);
+
+        if (parentId && chat.nodes[parentId]) {
+            chat.nodes[parentId].children = chat.nodes[parentId].children.filter(c => c !== nodeId);
+            chat.activeNodeId = chat.nodes[parentId].children.length > 0
+                ? getLeafNode(chat, chat.nodes[parentId].children[0])
+                : parentId;
+        } else {
+            // 删除了根
+            let roots = getRootNodes(chat);
+            chat.activeNodeId = roots.length > 0 ? getLeafNode(chat, roots[0]) : null;
+        }
+        saveState();
+        renderChatTree();
+    }
+
+    function startEdit(id) {
+        if (state.isGenerating) return;
+        document.getElementById(`msg-${id}`).classList.add('editing');
+    }
+
+    function cancelEdit(id) {
+        document.getElementById(`msg-${id}`).classList.remove('editing');
+    }
+
+    function saveAiEdit(id) {
+        const newContent = document.getElementById(`edit-text-${id}`).value;
+        const chat = getActiveChat();
+        chat.nodes[id].content = newContent; // In-place, no tree fork
+        saveState();
+        renderChatTree();
+    }
+
+    function saveUserEdit(id, mode) {
+        const newContent = document.getElementById(`edit-text-${id}`).value;
+        const chat = getActiveChat();
+        const node = chat.nodes[id];
+
+        if (mode === 'fork') {
+            const newNodeId = addNode(chat, 'user', newContent, node.parentId);
+            triggerGeneration(newNodeId);
+        } else if (mode === 'inplace') {
+            node.content = newContent;
+            saveState();
+            renderChatTree();
+        }
+    }
+
+    // ==========================================
+    // 发送与大模型通信机制 (带 C 值滑动窗口)
+    // ==========================================
+    function handleSend() {
+        if (!state.modelLoaded && window.AIApi) {
+            alert("模型加载失败，无法开始生成");
+            return;
+        }
+        if (state.isGenerating) return;
+
+        const text = document.getElementById('userInput').value.trim();
+        if (!text) return;
+        document.getElementById('userInput').value = '';
+
+        const chat = getActiveChat();
+        const userNodeId = addNode(chat, 'user', text, chat.activeNodeId);
+        triggerGeneration(userNodeId);
+    }
+
+    function triggerGeneration(userNodeId) {
+        const chat = getActiveChat();
+        chat.timestamp = new Date().getTime(); // 更新活跃时间
+        const astNodeId = addNode(chat, 'assistant', '', userNodeId);
+        chat.activeNodeId = astNodeId;
+        renderChatTree();
+
+        // ======= 构建上下文 (C 值限制算法) =======
+        let path = getPath(chat, userNodeId); // 不含当前正要生成的空的 AI 节点
+        let currentUserNode = path.pop(); // 提取最新的 user 提问
+
+        // 提取历史 QA 对
+        let pairs = [];
+        for (let i = 0; i < path.length; i += 2) {
+            if (path[i] && path[i + 1]) { // [UserNode, AssistantNode]
+                pairs.push([path[i], path[i + 1]]);
+            }
+        }
+
+        // 截取最近的 (c - 1) 组动态历史
+        const dynamicLimit = chat.role.c - 1;
+        const keptPairs = dynamicLimit > 0 ? pairs.slice(-dynamicLimit) : [];
+
+        // 组装最终数组
+        const rolesArr = ["system", "user", "assistant"];
+        const contentsArr = [chat.role.s, chat.role.q, chat.role.a];
+
+        keptPairs.forEach(pair => {
+            rolesArr.push(pair[0].role);
+            contentsArr.push(pair[0].content);
+            rolesArr.push(pair[1].role);
+            contentsArr.push(pair[1].content);
+        });
+
+        // 压入最新的问题
+        rolesArr.push(currentUserNode.role);
+        contentsArr.push(currentUserNode.content);
+
+        console.log("Send context roles:", rolesArr); // 调试用
+
+        // ======= 调用接口 =======
+        setGeneratingState(true);
+        if (window.AIApi) {
+            window.AIApi.startGeneration(JSON.stringify(rolesArr), JSON.stringify(contentsArr));
+        } else {
+            // Mock 生成
+            let mockText = "**Mock**~~ing~~:  \n" + JSON.stringify(rolesArr) + "\n" + JSON.stringify(contentsArr);
+            let i = 0;
+            window.mockTimer = setInterval(() => {
+                window.onTokenReceived(mockText[i++]);
+                if (i >= mockText.length) {
+                    clearInterval(window.mockTimer);
+                    window.onGenerationComplete(true);
+                }
+            }, 5);
+        }
+    }
+
+    function stopGeneration() {
+        if (!state.isGenerating) return;
+        if (window.AIApi) {
+            window.AIApi.stopGeneration();
+        } else {
+            clearInterval(window.mockTimer);
+            window.onGenerationComplete(false); // 视为中断
+        }
+    }
+
+    function setGeneratingState(isGen) {
+        state.isGenerating = isGen;
+        document.getElementById('sendBtn').style.display = isGen ? 'none' : 'block';
+        document.getElementById('stopBtn').style.display = isGen ? 'block' : 'none';
+        document.getElementById('genOverlay').style.display = isGen ? 'block' : 'none';
+        document.getElementById('userInput').disabled = isGen;
+    }
+
+    // ==========================================
+    // 底层 Android JSBridge Mock & 回调
+    // ==========================================
+    let isModelLoading = false;
+
+    function sysLoadModel() {
+        if (isModelLoading) return;
+        if (window.AIApi) {
+            const path = document.getElementById('modelSelectPath').value;
+            if (!path) {
+                alert("请选择模型");
+                return;
+            }
+            isModelLoading = true;
+            window.AIApi.loadModel(path);
+        } else {
+            // Mock
+            state.modelLoaded = true;
+            alert("[Mock] 模型已加载");
+            navTo('view-main');
+        }
+    }
+
+    window.onload = function () {
+        loadState();
+        if (window.AIApi) window.AIApi.listModels();
+        else {
+            // Mock models
+            window.onModelList(["mock.gguf"]);
+        }
+    };
+
+    window.onModelList = function (filesArray) {
+        const select = document.getElementById('modelSelectPath');
+        select.innerHTML = '<option value="">请将模型放在Download目录下</option>';
+        filesArray.forEach(path => {
+            const opt = document.createElement('option');
+            opt.value = path;
+            const parts = path.split('/');
+            opt.innerText = parts[parts.length - 1];
+            select.appendChild(opt);
+        });
+    };
+
+    window.onModelLoaded = function (success, msg) {
+        isModelLoading = false;
+        if (success) {
+            state.modelLoaded = true;
+            alert(msg || "加载成功");
+            navTo('view-main');
+        } else {
+            alert("加载失败: " + msg);
+        }
+    };
+
+    // AI 流式输出回调
+    window.onTokenReceived = function (token) {
+        const chat = getActiveChat();
+        if (chat && chat.activeNodeId && chat.nodes[chat.activeNodeId]) {
+            chat.nodes[chat.activeNodeId].content += token;
+
+            // 局部渲染 Markdown 提升性能
+            const contentDiv = document.getElementById(`content-${chat.activeNodeId}`);
+            if (contentDiv) {
+                contentDiv.innerHTML = marked.parse(chat.nodes[chat.activeNodeId].content);
+            }
+            // 自动滚动到底部
+            const box = document.getElementById('chatBox');
+            box.scrollTop = box.scrollHeight;
+        }
+    };
+
+    window.onGenerationComplete = function (success) {
+        setGeneratingState(false);
+        saveState();
+        renderChatTree(); // 刷新绑定状态
+    };
+
+    // ==========================================
+    // Utils
+    // ==========================================
+    function closeModal(id) {
+        document.getElementById(id).classList.remove('active');
+    }
+</script>
+
+</body>
+</html>
