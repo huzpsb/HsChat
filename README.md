@@ -17,8 +17,7 @@ Hs Chat 是一款基于 `llama.cpp` 的实验性移动端聊天界面。它允�
 
 |                            主菜单                            |                           角色管理                           |
 | :----------------------------------------------------------: | :----------------------------------------------------------: |
-|<img width="1080" height="2354" alt="Screenshot_2026-04-26-05-50-57-49_06d0f9554a0a05c" src="https://github.com/user-attachments/assets/8e41dff6-c72e-4602-bdea-32b9bcff35a2" /> |  <img width="1080" height="2354" alt="Screenshot_2026-04-26-05-50-59-77_06d0f9554a0a05c" src="https://github.com/user-attachments/assets/083c7e1e-6dc8-47e2-b0c2-b79de4b3dfd2" />
-|
+|<img width="1080" height="2354" alt="Screenshot_2026-04-26-05-50-57-49_06d0f9554a0a05c" src="https://github.com/user-attachments/assets/8e41dff6-c72e-4602-bdea-32b9bcff35a2" /> |  <img width="1080" height="2354" alt="Screenshot_2026-04-26-05-50-59-77_06d0f9554a0a05c" src="https://github.com/user-attachments/assets/083c7e1e-6dc8-47e2-b0c2-b79de4b3dfd2" />|
 |       **简洁的主系统菜单**，包含对话、角色和设置入口。       | **管理你的 AI 角色**，支持锁定默认助手或自定义如“夜时安”等角色扮演。 |
 
 |                           对话界面                           |                           导出功能                           |
